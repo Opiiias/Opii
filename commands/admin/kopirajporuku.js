@@ -24,30 +24,25 @@ module.exports = {
 
     let targetChannel;
 
-    // Ako je dat ID kanala, traži taj kanal
     if (kanalidOpcija) {
       try {
         targetChannel = await interaction.client.channels.fetch(kanalidOpcija);
       } catch (err) {
-        console.error("Greška pri fetch kanala:", err.message);
         return interaction.editReply(`❌ Ne mogu da nađem kanal. Greška: ${err.message}`);
       }
     } else {
       targetChannel = interaction.channel;
     }
 
-    // Dohvati poruku
     let poruka;
     try {
       poruka = await targetChannel.messages.fetch(porukaid);
     } catch (err) {
-      console.error("Greška pri fetch poruke:", err.message);
       return interaction.editReply(`❌ Ne mogu da nađem poruku. Greška: ${err.message}`);
     }
 
     const odredisniKanal = interaction.channel;
 
-    // Webhook da izgleda kao originalni pošiljalac
     try {
       const webhooks = await odredisniKanal.fetchWebhooks();
       let webhook = webhooks.find(w => w.owner?.id === interaction.client.user.id);
@@ -61,7 +56,6 @@ module.exports = {
 
       const webhookClient = new WebhookClient({ id: webhook.id, token: webhook.token });
 
-      // Kopiraj dugmad iz originalne poruke (samo Link dugmad, jer custom dugmad botova ne rade preko webhooka)
       let kopiraniRedovi = undefined;
       if (poruka.components && poruka.components.length > 0) {
         kopiraniRedovi = [];
@@ -69,13 +63,16 @@ module.exports = {
           const noviRed = new ActionRowBuilder();
           for (const komponenta of red.components) {
             if (komponenta.style === ButtonStyle.Link && komponenta.url) {
-              noviRed.addComponents(
-                new ButtonBuilder()
-                  .setLabel(komponenta.label || "Otvori link")
-                  .setStyle(ButtonStyle.Link)
-                  .setURL(komponenta.url)
-                  .setEmoji(komponenta.emoji || undefined)
-              );
+              const noviDugme = new ButtonBuilder()
+                .setLabel(komponenta.label || "Otvori link")
+                .setStyle(ButtonStyle.Link)
+                .setURL(komponenta.url);
+
+              if (komponenta.emoji) {
+                noviDugme.setEmoji(komponenta.emoji);
+              }
+
+              noviRed.addComponents(noviDugme);
             }
           }
           if (noviRed.components.length > 0) kopiraniRedovi.push(noviRed);
