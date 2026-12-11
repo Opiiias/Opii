@@ -28,8 +28,9 @@ module.exports = {
     if (kanalidOpcija) {
       try {
         targetChannel = await interaction.client.channels.fetch(kanalidOpcija);
-      } catch {
-        return interaction.editReply("❌ Ne mogu da nađem kanal sa tim ID-em. Provjeri da li je bot na tom serveru.");
+      } catch (err) {
+        console.error("Greška pri fetch kanala:", err.message);
+        return interaction.editReply(`❌ Ne mogu da nađem kanal. Greška: ${err.message}`);
       }
     } else {
       targetChannel = interaction.channel;
@@ -39,8 +40,9 @@ module.exports = {
     let poruka;
     try {
       poruka = await targetChannel.messages.fetch(porukaid);
-    } catch {
-      return interaction.editReply("❌ Ne mogu da nađem poruku sa tim ID-em. Provjeri ID kanala i poruke.");
+    } catch (err) {
+      console.error("Greška pri fetch poruke:", err.message);
+      return interaction.editReply(`❌ Ne mogu da nađem poruku. Greška: ${err.message}`);
     }
 
     const odredisniKanal = interaction.channel;
