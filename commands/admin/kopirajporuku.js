@@ -97,7 +97,7 @@ module.exports = {
 
     } catch (err) {
       console.error("❌ Greška pri kopiranju poruke:", err);
-      await interaction.editReply("❌ Došlo je do greške. Provjeri da li bot ima permisiju za Webhooks u ovom kanalu.");
+      await interaction.editReply(`❌ Greška: ${err.message}`);
     }
   }
 };
