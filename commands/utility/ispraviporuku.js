@@ -8,16 +8,31 @@ module.exports = {
       option.setName("porukaid")
         .setDescription("ID poruke koju želiš da izmeniš")
         .setRequired(true)
+    )
+    .addStringOption(option =>
+      option.setName("kanalid")
+        .setDescription("ID kanala gde se poruka nalazi (ako nije u ovom kanalu)")
+        .setRequired(false)
     ),
 
   async execute(interaction) {
     const porukaid = interaction.options.getString("porukaid");
+    const kanalidOpcija = interaction.options.getString("kanalid");
+
+    let targetChannel = interaction.channel;
+    if (kanalidOpcija) {
+      try {
+        targetChannel = await interaction.client.channels.fetch(kanalidOpcija);
+      } catch (err) {
+        return interaction.reply({ content: `❌ Ne mogu da nađem kanal. Greška: ${err.message}`, ephemeral: true });
+      }
+    }
 
     let poruka;
     try {
-      poruka = await interaction.channel.messages.fetch(porukaid);
+      poruka = await targetChannel.messages.fetch(porukaid);
     } catch (err) {
-      return interaction.reply({ content: `❌ Ne mogu da nađem poruku u ovom kanalu. Greška: ${err.message}`, ephemeral: true });
+      return interaction.reply({ content: `❌ Ne mogu da nađem poruku. Greška: ${err.message}`, ephemeral: true });
     }
 
     if (poruka.author.id !== interaction.client.user.id) {
@@ -59,7 +74,7 @@ module.exports = {
       .setRequired(false);
 
     const modal = new ModalBuilder()
-      .setCustomId(`ispraviporuku_${porukaid}`)
+      .setCustomId(`ispraviporuku_${targetChannel.id}_${porukaid}`)
       .setTitle("Izmeni poruku")
       .addComponents(
         new ActionRowBuilder().addComponents(naslovInput),

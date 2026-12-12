@@ -40,10 +40,13 @@ module.exports = {
 
     // Modal submit za ispraviporuku
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ispraviporuku_")) {
-      const porukaid = interaction.customId.replace("ispraviporuku_", "");
+      const delovi = interaction.customId.replace("ispraviporuku_", "").split("_");
+      const kanalId = delovi[0];
+      const porukaid = delovi[1];
 
       try {
-        const poruka = await interaction.channel.messages.fetch(porukaid);
+        const kanal = await interaction.client.channels.fetch(kanalId);
+        const poruka = await kanal.messages.fetch(porukaid);
         const noviEmbed = EmbedBuilder.from(poruka.embeds[0]);
 
         const noviNaslov = interaction.fields.getTextInputValue("naslov");
