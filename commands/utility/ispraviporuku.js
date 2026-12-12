@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require("discord.js");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -8,66 +8,66 @@ module.exports = {
       option.setName("porukaid")
         .setDescription("ID poruke koju želiš da izmeniš")
         .setRequired(true)
-    )
-    .addStringOption(option =>
-      option.setName("naslov")
-        .setDescription("Novi naslov (ostavi prazno da ne menjaš)")
-        .setRequired(false)
-    )
-    .addStringOption(option =>
-      option.setName("link")
-        .setDescription("Novi link (ostavi prazno da ne menjaš)")
-        .setRequired(false)
-    )
-    .addStringOption(option =>
-      option.setName("opis")
-        .setDescription("Novi opis (ostavi prazno da ne menjaš)")
-        .setRequired(false)
-    )
-    .addAttachmentOption(option =>
-      option.setName("slika")
-        .setDescription("Nova slika (ostavi prazno da ne menjaš)")
-        .setRequired(false)
     ),
 
   async execute(interaction) {
-    await interaction.deferReply({ ephemeral: true });
-
     const porukaid = interaction.options.getString("porukaid");
-    const noviNaslov = interaction.options.getString("naslov");
-    const noviLink = interaction.options.getString("link");
-    const noviOpis = interaction.options.getString("opis");
-    const novaSlika = interaction.options.getAttachment("slika");
 
     let poruka;
     try {
       poruka = await interaction.channel.messages.fetch(porukaid);
     } catch (err) {
-      return interaction.editReply(`❌ Ne mogu da nađem poruku u ovom kanalu. Greška: ${err.message}`);
+      return interaction.reply({ content: `❌ Ne mogu da nađem poruku u ovom kanalu. Greška: ${err.message}`, ephemeral: true });
     }
 
     if (poruka.author.id !== interaction.client.user.id) {
-      return interaction.editReply("❌ Ova poruka nije poslata od strane bota, ne mogu da je izmenim.");
+      return interaction.reply({ content: "❌ Ova poruka nije poslata od strane bota, ne mogu da je izmenim.", ephemeral: true });
     }
 
     if (poruka.embeds.length === 0) {
-      return interaction.editReply("❌ Ova poruka nema embed sadržaj za izmenu.");
+      return interaction.reply({ content: "❌ Ova poruka nema embed sadržaj za izmenu.", ephemeral: true });
     }
 
-    const originalniEmbed = poruka.embeds[0];
-    const { EmbedBuilder } = require("discord.js");
-    const noviEmbed = EmbedBuilder.from(originalniEmbed);
+    const embed = poruka.embeds[0];
 
-    if (noviNaslov) noviEmbed.setTitle(noviNaslov);
-    if (noviOpis) noviEmbed.setDescription(noviOpis);
-    if (novaSlika) noviEmbed.setImage(novaSlika.url);
-    if (noviLink) noviEmbed.setURL(noviLink);
+    const naslovInput = new TextInputBuilder()
+      .setCustomId("naslov")
+      .setLabel("Naslov")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.title || "")
+      .setRequired(false);
 
-    try {
-      await poruka.edit({ embeds: [noviEmbed] });
-      await interaction.editReply("✅ Poruka je uspešno izmenjena!");
-    } catch (err) {
-      await interaction.editReply(`❌ Greška pri izmeni: ${err.message}`);
-    }
+    const opisInput = new TextInputBuilder()
+      .setCustomId("opis")
+      .setLabel("Opis")
+      .setStyle(TextInputStyle.Paragraph)
+      .setValue(embed.description || "")
+      .setRequired(false);
+
+    const linkInput = new TextInputBuilder()
+      .setCustomId("link")
+      .setLabel("Link (URL embeda)")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.url || "")
+      .setRequired(false);
+
+    const slikaInput = new TextInputBuilder()
+      .setCustomId("slika")
+      .setLabel("Link slike")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.image?.url || "")
+      .setRequired(false);
+
+    const modal = new ModalBuilder()
+      .setCustomId(`ispraviporuku_${porukaid}`)
+      .setTitle("Izmeni poruku")
+      .addComponents(
+        new ActionRowBuilder().addComponents(naslovInput),
+        new ActionRowBuilder().addComponents(opisInput),
+        new ActionRowBuilder().addComponents(linkInput),
+        new ActionRowBuilder().addComponents(slikaInput),
+      );
+
+    await interaction.showModal(modal);
   }
 };

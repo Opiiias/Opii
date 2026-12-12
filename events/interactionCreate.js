@@ -38,6 +38,32 @@ module.exports = {
       return;
     }
 
+    // Modal submit za ispraviporuku
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("ispraviporuku_")) {
+      const porukaid = interaction.customId.replace("ispraviporuku_", "");
+
+      try {
+        const poruka = await interaction.channel.messages.fetch(porukaid);
+        const noviEmbed = EmbedBuilder.from(poruka.embeds[0]);
+
+        const noviNaslov = interaction.fields.getTextInputValue("naslov");
+        const noviOpis = interaction.fields.getTextInputValue("opis");
+        const noviLink = interaction.fields.getTextInputValue("link");
+        const novaSlika = interaction.fields.getTextInputValue("slika");
+
+        if (noviNaslov) noviEmbed.setTitle(noviNaslov);
+        if (noviOpis) noviEmbed.setDescription(noviOpis);
+        if (noviLink) noviEmbed.setURL(noviLink);
+        if (novaSlika) noviEmbed.setImage(novaSlika);
+
+        await poruka.edit({ embeds: [noviEmbed] });
+        await interaction.reply({ content: "✅ Poruka je uspešno izmenjena!", ephemeral: true });
+      } catch (err) {
+        await interaction.reply({ content: `❌ Greška: ${err.message}`, ephemeral: true });
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
 
     const command = client.commands.get(interaction.commandName);
