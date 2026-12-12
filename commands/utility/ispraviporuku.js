@@ -1,123 +1,122 @@
-const { Events, EmbedBuilder, WebhookClient } = require("discord.js");
-const { CustomCommand } = require("../schemas");
+const { SlashCommandBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, EmbedBuilder, WebhookClient } = require("discord.js");
 
 module.exports = {
-  name: Events.InteractionCreate,
-  once: false,
-  async execute(interaction, client) {
-    // Select menu za dajmirolsrv
-    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("dajrol_")) {
-      await interaction.deferUpdate();
+  data: new SlashCommandBuilder()
+    .setName("ispraviporuku")
+    .setDescription("Izmeni postojeću poruku koju je bot postavio")
+    .addStringOption(option =>
+      option.setName("porukaid")
+        .setDescription("ID poruke koju želiš da izmeniš")
+        .setRequired(true)
+    )
+    .addStringOption(option =>
+      option.setName("kanalid")
+        .setDescription("ID kanala gde se poruka nalazi (ako nije u ovom kanalu)")
+        .setRequired(false)
+    )
+    .addAttachmentOption(option =>
+      option.setName("slika")
+        .setDescription("Nova slika iz fajla/galerije (opciono)")
+        .setRequired(false)
+    ),
 
-      const [, serverId, userId] = interaction.customId.split("_");
-      const rolId = interaction.values[0];
+  async execute(interaction) {
+    const porukaid = interaction.options.getString("porukaid");
+    const kanalidOpcija = interaction.options.getString("kanalid");
+    const novaSlikaAttachment = interaction.options.getAttachment("slika");
 
+    let targetChannel = interaction.channel;
+    if (kanalidOpcija) {
       try {
-        const guild = await interaction.client.guilds.fetch(serverId);
-        const member = await guild.members.fetch(userId);
-        const rol = await guild.roles.fetch(rolId);
-
-        if (member.roles.cache.has(rol.id)) {
-          return interaction.editReply({
-            content: `❌ Korisnik već ima rol **${rol.name}**!`,
-            components: []
-          });
-        }
-
-        await member.roles.add(rol);
-        await interaction.editReply({
-          content: `✅ Uspešno dodat rol **${rol.name}** korisniku **${member.user.tag}** na serveru **${guild.name}**!`,
-          components: []
-        });
-      } catch (e) {
-        await interaction.editReply({
-          content: `❌ Greška pri dodeli rola: ${e.message}`,
-          components: []
-        });
+        targetChannel = await interaction.client.channels.fetch(kanalidOpcija);
+      } catch (err) {
+        return interaction.reply({ content: `❌ Ne mogu da nađem kanal. Greška: ${err.message}`, ephemeral: true });
       }
-      return;
     }
 
-    // Modal submit za ispraviporuku
-    if (interaction.isModalSubmit() && interaction.customId.startsWith("ispraviporuku_")) {
-      const delovi = interaction.customId.replace("ispraviporuku_", "").split("_");
-      const kanalId = delovi[0];
-      const porukaid = delovi[1];
+    let poruka;
+    try {
+      poruka = await targetChannel.messages.fetch(porukaid);
+    } catch (err) {
+      return interaction.reply({ content: `❌ Ne mogu da nađem poruku. Greška: ${err.message}`, ephemeral: true });
+    }
+
+    const jeOdBota = poruka.author.id === interaction.client.user.id;
+    const jeOdWebhooka = poruka.webhookId != null;
+
+    if (!jeOdBota && !jeOdWebhooka) {
+      return interaction.reply({ content: "❌ Ova poruka nije poslata od strane bota, ne mogu da je izmenim.", ephemeral: true });
+    }
+
+    if (poruka.embeds.length === 0) {
+      return interaction.reply({ content: "❌ Ova poruka nema embed sadržaj za izmenu.", ephemeral: true });
+    }
+
+    const embed = poruka.embeds[0];
+
+    // Ako je priložena slika direktno, uradi izmenu odmah bez modala (samo za sliku)
+    if (novaSlikaAttachment) {
+      await interaction.deferReply({ ephemeral: true });
+
+      const noviEmbed = EmbedBuilder.from(embed).setImage(novaSlikaAttachment.url);
 
       try {
-        const kanal = await interaction.client.channels.fetch(kanalId);
-        const poruka = await kanal.messages.fetch(porukaid);
-        const noviEmbed = EmbedBuilder.from(poruka.embeds[0]);
-
-        const noviNaslov = interaction.fields.getTextInputValue("naslov");
-        const noviOpis = interaction.fields.getTextInputValue("opis");
-        const noviLink = interaction.fields.getTextInputValue("link");
-        const novaSlika = interaction.fields.getTextInputValue("slika");
-
-        if (noviNaslov) noviEmbed.setTitle(noviNaslov);
-        if (noviOpis) noviEmbed.setDescription(noviOpis);
-        if (noviLink) noviEmbed.setURL(noviLink);
-        if (novaSlika) noviEmbed.setImage(novaSlika);
-
         if (poruka.webhookId) {
-          // Poruka je poslata preko webhook-a, moramo da koristimo webhook za edit
-          const webhooks = await kanal.fetchWebhooks();
+          const webhooks = await targetChannel.fetchWebhooks();
           const webhook = webhooks.find(w => w.id === poruka.webhookId);
-
           if (!webhook) {
-            return interaction.reply({ content: "❌ Ne mogu da nađem webhook koji je poslao ovu poruku.", ephemeral: true });
+            return interaction.editReply("❌ Ne mogu da nađem webhook koji je poslao ovu poruku.");
           }
-
           const webhookClient = new WebhookClient({ id: webhook.id, token: webhook.token });
           await webhookClient.editMessage(porukaid, { embeds: [noviEmbed] });
         } else {
-          // Poruka je poslata direktno od bota
           await poruka.edit({ embeds: [noviEmbed] });
         }
-
-        await interaction.reply({ content: "✅ Poruka je uspešno izmenjena!", ephemeral: true });
+        return interaction.editReply("✅ Slika je uspešno izmenjena! Ako želiš da izmeniš i tekst, pokreni komandu ponovo bez slike.");
       } catch (err) {
-        await interaction.reply({ content: `❌ Greška: ${err.message}`, ephemeral: true });
+        return interaction.editReply(`❌ Greška: ${err.message}`);
       }
-      return;
     }
 
-    if (!interaction.isChatInputCommand()) return;
+    // Standardni modal za tekstualne izmene
+    const naslovInput = new TextInputBuilder()
+      .setCustomId("naslov")
+      .setLabel("Naslov")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.title || "")
+      .setRequired(false);
 
-    const command = client.commands.get(interaction.commandName);
-    if (command) {
-      try {
-        await command.execute(interaction, client);
-      } catch (err) {
-        console.error(`❌ Greška u komandi ${interaction.commandName}:`, err);
-        const msg = { content: "❌ Greška pri izvršavanju komande.", ephemeral: true };
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp(msg);
-        } else {
-          await interaction.reply(msg);
-        }
-      }
-      return;
-    }
+    const opisInput = new TextInputBuilder()
+      .setCustomId("opis")
+      .setLabel("Opis")
+      .setStyle(TextInputStyle.Paragraph)
+      .setValue(embed.description || "")
+      .setRequired(false);
 
-    if (!interaction.guild) return;
+    const linkInput = new TextInputBuilder()
+      .setCustomId("link")
+      .setLabel("Link (URL embeda)")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.url || "")
+      .setRequired(false);
 
-    const custom = await CustomCommand.findOne({
-      guildId: interaction.guild.id,
-      name: interaction.commandName,
-    });
+    const slikaInput = new TextInputBuilder()
+      .setCustomId("slika")
+      .setLabel("Link slike (ili priloži fajl kroz opciju)")
+      .setStyle(TextInputStyle.Short)
+      .setValue(embed.image?.url || "")
+      .setRequired(false);
 
-    if (custom) {
-      const embed = new EmbedBuilder()
-        .setColor(custom.color || "#5865F2")
-        .setTitle(custom.name.charAt(0).toUpperCase() + custom.name.slice(1))
-        .setDescription(custom.description);
+    const modal = new ModalBuilder()
+      .setCustomId(`ispraviporuku_${targetChannel.id}_${porukaid}`)
+      .setTitle("Izmeni poruku")
+      .addComponents(
+        new ActionRowBuilder().addComponents(naslovInput),
+        new ActionRowBuilder().addComponents(opisInput),
+        new ActionRowBuilder().addComponents(linkInput),
+        new ActionRowBuilder().addComponents(slikaInput),
+      );
 
-      if (custom.imageUrl) embed.setImage(custom.imageUrl);
-      if (custom.link) embed.setURL(custom.link);
-
-      embed.setFooter({ text: `Opii Bot • ${interaction.guild.name}` }).setTimestamp();
-      await interaction.reply({ embeds: [embed] });
-    }
-  },
+    await interaction.showModal(modal);
+  }
 };
