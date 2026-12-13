@@ -55,6 +55,12 @@ const ServerConfigSchema = new Schema({
     vreme: { type: Number, default: null },
     kanali: { type: [String], default: [] },
   },
+  brisiLinkove: {
+    enabled: { type: Boolean, default: false },
+    akcija: { type: String, default: null },
+    vreme: { type: Number, default: null },
+    kanali: { type: [String], default: [] },
+  },
   autoMod: {
     enabled: { type: Boolean, default: false },
     bannedWords: {
