@@ -179,6 +179,45 @@ module.exports = {
       }
     }
 
+    // Brisi Linkove sistem - brise SVAKI link
+    if (linkbanConfig?.brisiLinkove?.enabled && linkbanConfig?.brisiLinkove?.kanali?.includes(message.channel.id)) {
+      if (!message.member.permissions.has("Administrator")) {
+        const bilokojiLinkRegex = /https?:\/\/[^\s]+|www\.[^\s]+/i;
+        if (bilokojiLinkRegex.test(message.content)) {
+          try { await message.delete(); } catch (_) {}
+
+          const akcija = linkbanConfig.brisiLinkove.akcija || "none";
+          const vreme = linkbanConfig.brisiLinkove.vreme || 1;
+          const member = message.member;
+
+          try {
+            switch (akcija) {
+              case "ban":
+                if (member.bannable) {
+                  await member.ban({ deleteMessageSeconds: vreme * 24 * 60 * 60, reason: "Poslao link" });
+                }
+                break;
+              case "kick":
+                if (member.kickable) await member.kick("Poslao link");
+                break;
+              case "timeout":
+                if (member.moderatable) await member.timeout(vreme * 60 * 1000, "Poslao link");
+                break;
+            }
+
+            const upozorenjeMsg = await message.channel.send({
+              content: `⛔ ${message.author} — poslao je link! ${akcija !== "none" ? `Akcija: **${akcija.toUpperCase()}**` : ""}`,
+            });
+            setTimeout(() => upozorenjeMsg.delete().catch(() => {}), 5000);
+          } catch (e) {
+            console.error("BrisiLinkove greška:", e.message);
+          }
+
+          return;
+        }
+      }
+    }
+
     // AutoMod
     const config = await ServerConfig.findOne({ guildId });
     if (!config?.autoMod?.enabled) return;
