@@ -21,10 +21,11 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildModeration,
+    GatewayIntentBits.GuildMessageReactions,
     // GatewayIntentBits.GuildMembers,   // privremeno uklonjeno - čeka Discord review (Privileged Intent)
     // GatewayIntentBits.MessageContent, // privremeno uklonjeno - čeka Discord review (Privileged Intent)
   ],
-  partials: [Partials.Message, Partials.Channel, Partials.GuildMember],
+  partials: [Partials.Message, Partials.Channel, Partials.GuildMember, Partials.Reaction],
 });
 
 client.on("error", (err) => {
