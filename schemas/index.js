@@ -61,6 +61,14 @@ const ServerConfigSchema = new Schema({
     vreme: { type: Number, default: null },
     kanali: { type: [String], default: [] },
   },
+  verifyReactions: [
+    {
+      messageId: { type: String },
+      channelId: { type: String },
+      emoji: { type: String },
+      roleId: { type: String },
+    }
+  ],
   autoMod: {
     enabled: { type: Boolean, default: false },
     bannedWords: {
