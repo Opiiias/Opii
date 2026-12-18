@@ -145,12 +145,19 @@ module.exports = {
 
     const tagContent = tag === "none" ? null : tag;
 
+    // Prvo potvrdi korisniku privatno (samo on vidi)
     await interaction.reply({
+      content: "✅ Poruka je postavljena!",
+      ephemeral: true
+    });
+
+    // Pa pošalji stvarnu poruku kao bot (bez "used /postavi" tragova)
+    await interaction.channel.send({
       content: tagContent,
       embeds: [embed],
       components: [row],
       allowedMentions: {
-        parse: tag === "@here" ? ["everyone", "roles"] : ["everyone", "roles"]
+        parse: ["everyone", "roles"]
       }
     });
   }
