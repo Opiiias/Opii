@@ -1,5 +1,5 @@
 const { Events, EmbedBuilder } = require("discord.js");
-const { CustomCommand } = require("../schemas");
+const { CustomCommand, VerifySaljeteConfig, TempAccess } = require("../schemas");
 
 module.exports = {
   name: Events.InteractionCreate,
@@ -63,6 +63,49 @@ module.exports = {
         await interaction.reply({ content: "✅ Poruka je uspešno izmenjena!", ephemeral: true });
       } catch (err) {
         await interaction.reply({ content: `❌ Greška: ${err.message}`, ephemeral: true });
+      }
+      return;
+    }
+
+    // Dugme za verifysaljete
+    if (interaction.isButton() && interaction.customId.startsWith("verifysaljete_")) {
+      const messageId = interaction.customId.replace("verifysaljete_", "");
+      await interaction.deferReply({ ephemeral: true });
+
+      try {
+        const config = await VerifySaljeteConfig.findOne({ messageId });
+        if (!config) {
+          return interaction.editReply("❌ Ova verifikacija više nije aktivna.");
+        }
+
+        const guild = interaction.guild;
+        const member = interaction.member;
+        const expiresAt = new Date(Date.now() + config.timerMinutes * 60 * 1000);
+
+        for (const channelId of config.unlockChannelIds) {
+          try {
+            const channel = await guild.channels.fetch(channelId);
+            if (!channel) continue;
+
+            await channel.permissionOverwrites.edit(member.id, { ViewChannel: true });
+
+            await TempAccess.findOneAndUpdate(
+              { guildId: guild.id, userId: member.id, channelId },
+              { expiresAt },
+              { upsert: true }
+            );
+          } catch (e) {
+            console.error(`Greška pri otključavanju kanala ${channelId}:`, e.message);
+          }
+        }
+
+        const kanaliTekst = config.unlockChannelIds.map(id => `<#${id}>`).join(", ");
+        await interaction.editReply(
+          `✅ Otključali ste na **${config.timerMinutes} minuta** kanale: ${kanaliTekst}\n\n` +
+          `Kada istekne dozvola, samo opet kliknite dugme za verifikaciju kako bi vam se ponovo otključalo.`
+        );
+      } catch (e) {
+        await interaction.editReply(`❌ Greška: ${e.message}`);
       }
       return;
     }

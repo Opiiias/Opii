@@ -213,6 +213,20 @@ const LevelConfigSchema = new Schema({
   congratsMessage: { type: String, default: "🎉 Čestitamo {user}, sada si **Level {level}**!" },
 }, { timestamps: true });
 
+const TempAccessSchema = new Schema({
+  guildId: { type: String, required: true, index: true },
+  userId: { type: String, required: true },
+  channelId: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+}, { timestamps: true });
+
+const VerifySaljeteConfigSchema = new Schema({
+  guildId: { type: String, required: true },
+  messageId: { type: String, required: true, unique: true },
+  unlockChannelIds: { type: [String], default: [] },
+  timerMinutes: { type: Number, default: 60 },
+}, { timestamps: true });
+
 module.exports = {
   ServerConfig: mongoose.model("ServerConfig", ServerConfigSchema),
   BannedWord: mongoose.model("BannedWord", BannedWordSchema),
@@ -223,4 +237,6 @@ module.exports = {
   WebNotification: mongoose.model("WebNotification", WebNotificationSchema),
   MemberLevel: mongoose.model("MemberLevel", MemberLevelSchema),
   LevelConfig: mongoose.model("LevelConfig", LevelConfigSchema),
+  TempAccess: mongoose.model("TempAccess", TempAccessSchema),
+  VerifySaljeteConfig: mongoose.model("VerifySaljeteConfig", VerifySaljeteConfigSchema),
 };
