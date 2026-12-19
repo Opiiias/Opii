@@ -17,7 +17,7 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
   async execute(interaction) {
-    if (interaction.user.id !== "1579596747427156124") {
+    if (interaction.user.id !== "1583229123302527099") {
       return interaction.reply({
         content: "❌ Nemaš dozvolu da koristiš ovu komandu!",
         ephemeral: true
